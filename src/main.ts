@@ -9,7 +9,7 @@ import {
     Events
 } from 'obsidian';
 import { VideoProcessor } from './utils/VideoProcessor';
-import { DEFAULT_SETTINGS, NeuroVoxSettings } from './settings/Settings';
+import { DEFAULT_SETTINGS, NeuroVoxSettings, migrateRetiredModels } from './settings/Settings';
 import { NeuroVoxSettingTab } from './settings/SettingTab';
 import { FloatingButton } from './ui/FloatingButton';
 import { ToolbarButton } from './ui/ToolbarButton';
@@ -127,6 +127,20 @@ export default class NeuroVoxPlugin extends Plugin {
         } catch {
             this.settings = { ...DEFAULT_SETTINGS };
             new Notice("Failed to load NeuroVox settings. Using defaults.");
+            return;
+        }
+
+        // A saved model that its provider has shut down would fail on the next recording.
+        // Move it to the provider's replacement now and persist that, so it only happens once.
+        const migrations = migrateRetiredModels(this.settings);
+        if (migrations.length > 0) {
+            const summary = migrations.map(m => `${m.from} → ${m.to}`).join(', ');
+            new Notice(`NeuroVox switched retired models to their replacements: ${summary}`);
+            try {
+                await this.saveData(this.settings);
+            } catch {
+                // The migration is re-applied on the next load if saving fails.
+            }
         }
     }
 
