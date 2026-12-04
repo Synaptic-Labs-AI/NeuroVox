@@ -9,6 +9,7 @@ import {
     AssemblyAITranscriptionResponse,
     ModelListResponse
 } from '../types';
+import { isRetiredModel } from './RetiredModels';
 
 export enum AIProvider {
     OpenAI = 'openai',
@@ -45,15 +46,12 @@ export const AIModels: Record<AIProvider, AIModel[]> = {
     [AIProvider.OpenAI]: [
         { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', category: 'language', maxTokens: 1050000 },
         { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', category: 'language', maxTokens: 1050000 },
+        { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', category: 'language', maxTokens: 1050000 },
+        { id: 'gpt-6-luna', name: 'GPT-6 Luna', category: 'language', maxTokens: 1050000 },
         { id: 'gpt-transcribe', name: 'GPT Transcribe (recommended)', category: 'transcription' },
         { id: 'gpt-4o-transcribe', name: 'GPT-4o Transcribe', category: 'transcription' },
         { id: 'gpt-4o-mini-transcribe', name: 'GPT-4o Mini Transcribe', category: 'transcription' },
         { id: 'whisper-1', name: 'Whisper (legacy)', category: 'transcription' },
-        { id: 'gpt-4o', name: 'GPT 4o', category: 'language', maxTokens: 16000 },
-        { id: 'gpt-4o-mini', name: 'GPT 4o Mini', category: 'language', maxTokens: 16000 },
-        { id: 'gpt-5', name: 'GPT 5', category: 'language', maxTokens: 400000 },
-        { id: 'gpt-5-mini', name: 'GPT 5 Mini', category: 'language', maxTokens: 400000 },
-        { id: 'gpt-5-nano', name: 'GPT 5 Nano', category: 'language', maxTokens: 400000 },
         { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol', category: 'language', maxTokens: 400000 },
         { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra', category: 'language', maxTokens: 400000 },
         { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna', category: 'language', maxTokens: 400000 },
@@ -61,12 +59,6 @@ export const AIModels: Record<AIProvider, AIModel[]> = {
     [AIProvider.Groq]: [
         { id: 'whisper-large-v3-turbo', name: 'Whisper Large v3 Turbo', category: 'transcription' },
         { id: 'whisper-large-v3', name: 'Whisper Large v3', category: 'transcription' },
-        { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile', category: 'language', maxTokens: 32768 },
-        { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant', category: 'language', maxTokens: 131072 },
-        { id: 'meta-llama/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B', category: 'language', maxTokens: 8192 },
-        { id: 'meta-llama/llama-4-maverick-17b-128e-instruct', name: 'Llama 4 Maverick 17B', category: 'language', maxTokens: 8192 },
-        { id: 'qwen/qwen3-32b', name: 'Qwen 3 32B', category: 'language', maxTokens: 40960 },
-        { id: 'moonshotai/kimi-k2-instruct-0905', name: 'Kimi K2', category: 'language', maxTokens: 16384 },
         { id: 'openai/gpt-oss-20b', name: 'OpenAI GPT-OSS 20B', category: 'language', maxTokens: 32768 },
         { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT-OSS 120B', category: 'language', maxTokens: 32768 },
     ],
@@ -85,9 +77,10 @@ export const AIModels: Record<AIProvider, AIModel[]> = {
         { id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', category: 'language', maxTokens: 1050000 },
         { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', category: 'language', maxTokens: 1048576 },
         { id: 'google/gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', category: 'language', maxTokens: 1048576 },
-        { id: 'anthropic/claude-sonnet-4.5', name: 'Claude Sonnet 4.5', category: 'language', maxTokens: 200000 },
-        { id: 'openai/gpt-5-mini', name: 'GPT-5 Mini', category: 'language', maxTokens: 400000 },
-        { id: 'google/gemini-2.5-flash', name: 'Gemini 2.5 Flash', category: 'language', maxTokens: 1000000 },
+        { id: 'openai/gpt-6.1-terra', name: 'GPT-6.1 Terra', category: 'language', maxTokens: 1050000 },
+        { id: 'openai/gpt-6-luna', name: 'GPT-6 Luna', category: 'language', maxTokens: 1050000 },
+        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', category: 'language', maxTokens: 1000000 },
+        { id: 'google/gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', category: 'language', maxTokens: 1048576 },
     ],
     [AIProvider.AssemblyAI]: [
         { id: 'assemblyai-stt-3-7', name: 'AssemblyAI STT 3.7 (recommended)', category: 'transcription' },
@@ -234,7 +227,9 @@ export abstract class AIAdapter {
                 {},
                 null
             );
-            const parsed = this.parseModelList(response);
+            // A provider keeps listing a model until the day it shuts down; hide it before then
+            // so nobody picks a model that is about to stop working.
+            const parsed = this.parseModelList(response).filter(m => !isRetiredModel(this.provider, m.id));
             if (parsed.length > 0) {
                 const merged = mergeModelCatalogs(parsed, this.models);
                 dynamicModels[this.provider] = merged;
