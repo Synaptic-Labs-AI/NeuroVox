@@ -329,6 +329,12 @@ describe('current language model fallbacks', () => {
     for (const [provider, id, window] of [
         [AIProvider.OpenAI, 'gpt-6.2-sol', 1050000],
         [AIProvider.OpenAI, 'gpt-6.2-astra', 1050000],
+        [AIProvider.OpenAI, 'gpt-6.1-terra', 1050000],
+        [AIProvider.OpenAI, 'gpt-6-luna', 1050000],
+        [AIProvider.OpenRouter, 'openai/gpt-6.1-terra', 1050000],
+        [AIProvider.OpenRouter, 'openai/gpt-6-luna', 1050000],
+        [AIProvider.OpenRouter, 'anthropic/claude-sonnet-5.5', 1000000],
+        [AIProvider.OpenRouter, 'google/gemini-3.5-flash-lite', 1048576],
         [AIProvider.OpenRouter, 'openai/gpt-6.2-sol', 1050000],
         [AIProvider.OpenRouter, 'openai/gpt-6.2-astra', 1050000],
         [AIProvider.OpenRouter, 'google/gemini-4-neon', 1048576],

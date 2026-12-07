@@ -1,6 +1,7 @@
 // src/settings/Settings.ts
 
 import { AIProvider } from '../adapters/AIAdapter';
+import { getRetiredModelReplacement } from '../adapters/RetiredModels';
 
 export enum AudioQuality {
     Low = 'low',
@@ -103,3 +104,34 @@ export const DEFAULT_SETTINGS: NeuroVoxSettings = {
     maxMemoryUsage: 200, // MB
     includeTimestamps: false,
 };
+
+/** One saved model selection that was moved off a retired model. */
+export interface RetiredModelMigration {
+    setting: 'transcriptionModel' | 'postProcessingModel';
+    from: string;
+    to: string;
+}
+
+/**
+ * Moves saved model selections off models their provider has shut down (or is about to),
+ * onto the provider's recommended replacement. The provider stays the same: every
+ * replacement is served by the provider the user already chose. Returns what changed so
+ * the caller can persist the settings and tell the user.
+ */
+export function migrateRetiredModels(settings: NeuroVoxSettings): RetiredModelMigration[] {
+    const changes: RetiredModelMigration[] = [];
+
+    const transcriptionReplacement = getRetiredModelReplacement(settings.transcriptionProvider, settings.transcriptionModel);
+    if (transcriptionReplacement) {
+        changes.push({ setting: 'transcriptionModel', from: settings.transcriptionModel, to: transcriptionReplacement });
+        settings.transcriptionModel = transcriptionReplacement;
+    }
+
+    const postProcessingReplacement = getRetiredModelReplacement(settings.postProcessingProvider, settings.postProcessingModel);
+    if (postProcessingReplacement) {
+        changes.push({ setting: 'postProcessingModel', from: settings.postProcessingModel, to: postProcessingReplacement });
+        settings.postProcessingModel = postProcessingReplacement;
+    }
+
+    return changes;
+}
