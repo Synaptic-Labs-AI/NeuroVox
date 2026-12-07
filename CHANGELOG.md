@@ -1,5 +1,10 @@
 # NeuroVox changelog
 
+## 1.1.9 — 2026-12-07
+
+- Replace retiring GPT-5, o3, GPT-4o, Claude Sonnet 4.5, Gemini 2.5 Flash, and shut-down Groq language models with current models on the same provider ([#44](https://github.com/Synaptic-Labs-AI/NeuroVox/pull/44)).
+- Migrate saved selections, including dated OpenAI snapshots, on load and hide retired ids from live model menus.
+
 ## 1.1.8 — 2026-11-19
 
 - Save recordings to the vault before transcription starts, and recover interrupted recording segments so failed transcription can be retried from the original audio ([#36](https://github.com/Synaptic-Labs-AI/NeuroVox/pull/36)).
