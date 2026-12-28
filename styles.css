@@ -939,3 +939,11 @@
 .neurovox-button-container.is-visible {
     opacity: 1;
 }
+
+.neurovox-transcript-copy {
+    width: 100%;
+    min-height: 12em;
+    height: 35vh;
+    resize: vertical;
+    font-size: var(--font-text-size);
+}

@@ -44,14 +44,12 @@ export interface AIModel {
 
 export const AIModels: Record<AIProvider, AIModel[]> = {
     [AIProvider.OpenAI]: [
+        { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', category: 'language', maxTokens: 1050000 },
         { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', category: 'language', maxTokens: 1050000 },
         { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', category: 'language', maxTokens: 1050000 },
         { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', category: 'language', maxTokens: 1050000 },
         { id: 'gpt-6-luna', name: 'GPT-6 Luna', category: 'language', maxTokens: 1050000 },
         { id: 'gpt-transcribe', name: 'GPT Transcribe (recommended)', category: 'transcription' },
-        { id: 'gpt-4o-transcribe', name: 'GPT-4o Transcribe', category: 'transcription' },
-        { id: 'gpt-4o-mini-transcribe', name: 'GPT-4o Mini Transcribe', category: 'transcription' },
-        { id: 'whisper-1', name: 'Whisper (legacy)', category: 'transcription' },
         { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol', category: 'language', maxTokens: 400000 },
         { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra', category: 'language', maxTokens: 400000 },
         { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna', category: 'language', maxTokens: 400000 },
@@ -72,7 +70,18 @@ export const AIModels: Record<AIProvider, AIModel[]> = {
         { id: 'moonshine-base', name: 'Moonshine Base (62M, ~400MB)', category: 'transcription' },
     ],
     [AIProvider.OpenRouter]: [
-        // Fallback list only — replaced at runtime by fetchLanguageModels() (the live /models catalog).
+        // OpenRouter publishes separate chat and file transcription catalogs.
+        { id: 'openai/gpt-transcribe', name: 'GPT Transcribe', category: 'transcription' },
+        { id: 'elevenlabs/scribe-v3', name: 'ElevenLabs Scribe v3', category: 'transcription' },
+        { id: 'mistralai/voxtral-small-transcribe-3-1', name: 'Voxtral Small Transcribe 3.1', category: 'transcription' },
+        { id: 'mistralai/voxtral-mini-transcribe-3-1', name: 'Voxtral Mini Transcribe 3.1', category: 'transcription' },
+        { id: 'google/gemini-3.5-transcribe', name: 'Gemini 3.5 Transcribe', category: 'transcription' },
+        { id: 'assemblyai/universal-3-6-pro', name: 'AssemblyAI Universal 3.6 Pro', category: 'transcription' },
+        { id: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra', category: 'language', maxTokens: 1050000 },
+        { id: 'anthropic/claude-sonnet-5.6', name: 'Claude Sonnet 5.6', category: 'language', maxTokens: 1000000 },
+        { id: 'anthropic/claude-opus-5.6', name: 'Claude Opus 5.6', category: 'language', maxTokens: 1000000 },
+        { id: 'google/gemini-helium', name: 'Gemini Helium', category: 'language', maxTokens: 1048576 },
+        { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash', category: 'language', maxTokens: 1048576 },
         { id: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol', category: 'language', maxTokens: 1050000 },
         { id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', category: 'language', maxTokens: 1050000 },
         { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', category: 'language', maxTokens: 1048576 },
@@ -84,8 +93,6 @@ export const AIModels: Record<AIProvider, AIModel[]> = {
     ],
     [AIProvider.AssemblyAI]: [
         { id: 'assemblyai-stt-3-7', name: 'AssemblyAI STT 3.7 (recommended)', category: 'transcription' },
-        { id: 'universal-3-5-pro', name: 'Universal-3.5 Pro (legacy)', category: 'transcription' },
-        { id: 'universal-3-pro', name: 'Universal-3 Pro (legacy)', category: 'transcription' },
         { id: 'universal-2', name: 'Universal-2', category: 'transcription' },
     ],
 };
@@ -127,7 +134,7 @@ export function getModelInfo(modelId: string): AIModel | undefined {
  * whole product line — embeddings, image, TTS, moderation — and none of that belongs in a
  * transcription or post-processing picker.
  */
-const NON_TEXT_MODEL_PATTERN = /(embedding|moderation|dall-e|sora|tts|image|realtime|audio-preview|search-preview|computer-use|guard|rerank)/i;
+const NON_TEXT_MODEL_PATTERN = /(embedding|moderation|dall-e|sora|tts|image|realtime|gpt-live(?:-|$)|audio-preview|search-preview|computer-use|guard|rerank)/i;
 
 /** Ids that identify a speech-to-text model across OpenAI-compatible providers. */
 const TRANSCRIPTION_MODEL_PATTERN = /(whisper|transcribe|speech-to-text)/i;
@@ -161,6 +168,17 @@ export function mergeModelCatalogs(live: AIModel[], fallback: AIModel[]): AIMode
         byId.set(model.id, { ...model, maxTokens: model.maxTokens ?? existing?.maxTokens });
     }
     return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function audioExtension(buffer: ArrayBuffer): string {
+    const bytes = new Uint8Array(buffer, 0, Math.min(12, buffer.byteLength));
+    const header = String.fromCharCode(...bytes);
+    if (header.slice(4, 8) === 'ftyp') return 'm4a';
+    if (header.startsWith('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return 'mp3';
+    if (header.startsWith('\x1a\x45\xdf\xa3')) return 'webm';
+    if (header.startsWith('OggS')) return 'ogg';
+    if (header.startsWith('fLaC')) return 'flac';
+    return 'wav';
 }
 
 export abstract class AIAdapter {
@@ -528,9 +546,11 @@ export abstract class AIAdapter {
         
         const parts: Uint8Array[] = [];
         
-        // File part (keep it simple, just file and filename)
+        // File imports keep their original container. Multipart providers use the
+        // filename to infer its decoder, including for M4A recordings from iOS.
+        const extension = audioExtension(audioArrayBuffer);
         parts.push(encoder.encode(`--${boundary}\r\n`));
-        parts.push(encoder.encode('Content-Disposition: form-data; name="file"; filename="audio.wav"\r\n\r\n'));
+        parts.push(encoder.encode(`Content-Disposition: form-data; name="file"; filename="audio.${extension}"\r\n\r\n`));
         parts.push(new Uint8Array(audioArrayBuffer));
         parts.push(encoder.encode('\r\n'));
         

@@ -87,6 +87,11 @@ export class DocumentInserter {
             .join('\n');
     }
 
+    public formatPostProcessing(result: string): string {
+        const format = this.plugin.settings.postProcessingCalloutFormat;
+        return this.formatLines(format.replace('{postProcessing}', () => result), this.isCalloutFormat(format));
+    }
+
     /**
      * Formats the content according to configured callout formats
      */
@@ -112,13 +117,7 @@ export class DocumentInserter {
         
         // Add post-processing if enabled
         if (this.plugin.settings.generatePostProcessing && content.postProcessing) {
-            const postFormat = this.plugin.settings.postProcessingCalloutFormat;
-            const usePostCallout = this.isCalloutFormat(postFormat);
-            
-            let postContent = postFormat
-                .replace('{postProcessing}', content.postProcessing);
-            
-            postContent = this.formatLines(postContent, usePostCallout);
+            const postContent = this.formatPostProcessing(content.postProcessing);
             formattedContent += '\n---\n' + postContent + '\n\n';
         } else if (content.postProcessingError) {
             // Say in the note itself that the summary is missing and why, so a silently

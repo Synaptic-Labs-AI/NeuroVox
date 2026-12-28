@@ -4,6 +4,7 @@ import { MarkdownView, Notice } from 'obsidian';
 import NeuroVoxPlugin from '../main';
 import { TimerModal } from '../modals/TimerModal';
 import { PluginData } from '../types';
+import { usesIosCapture } from '../utils/IosVoiceCapture';
 import { ensureReadyToRecord } from '../utils/ProviderReadiness';
 /**
  * ToolbarButton handles the creation and functionality of the toolbar microphone button.
@@ -37,6 +38,7 @@ export class ToolbarButton {
      * Opens the recording modal.
      */
     public async openRecordingModal(): Promise<void> {
+        if (usesIosCapture(this.plugin.settings)) return this.plugin.handleRecordingStart();
         const activeLeaf = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
         if (activeLeaf) {
             const activeFile = activeLeaf.file;

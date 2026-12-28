@@ -48,7 +48,8 @@ describe('retired model table', () => {
 
         it(`${provider}: every replacement is offered in the static catalog and is not itself retired`, () => {
             for (const [from, to] of Object.entries(RETIRED_MODEL_REPLACEMENTS[provider])) {
-                assert.ok(AIModels[provider].some(m => m.id === to && m.category === 'language'), `${from} -> ${to}`);
+                const category = /transcribe|whisper|universal-3/.test(from) ? 'transcription' : 'language';
+                assert.ok(AIModels[provider].some(m => m.id === to && m.category === category), `${from} -> ${to}`);
                 assert.ok(!isRetiredModel(provider, to), to);
             }
         });
@@ -75,6 +76,28 @@ describe('migrateRetiredModels', () => {
         migrateRetiredModels(groq);
         assert.equal(groq.postProcessingModel, 'openai/gpt-oss-20b');
     });
+
+    for (const [provider, id, replacement] of [
+        [AIProvider.OpenAI, 'whisper-1', 'gpt-transcribe'],
+        [AIProvider.OpenAI, 'gpt-4o-transcribe', 'gpt-transcribe'],
+        [AIProvider.OpenAI, 'gpt-4o-transcribe-diarize', 'gpt-transcribe'],
+        [AIProvider.OpenAI, 'gpt-4o-mini-transcribe', 'gpt-transcribe'],
+        [AIProvider.OpenAI, 'gpt-4o-mini-transcribe-2025-03-20', 'gpt-transcribe'],
+        [AIProvider.OpenAI, 'gpt-4o-mini-transcribe-2025-12-15', 'gpt-transcribe'],
+        [AIProvider.OpenAI, 'gpt-live-transcribe', 'gpt-transcribe'],
+        [AIProvider.AssemblyAI, 'universal-3-pro', 'assemblyai-stt-3-7'],
+        [AIProvider.AssemblyAI, 'universal-3-5-pro', 'assemblyai-stt-3-7'],
+        [AIProvider.OpenRouter, 'openai/whisper-1', 'openai/gpt-transcribe'],
+    ] as const) {
+        it('migrates ' + id + ' once without changing providers or summaries', () => {
+            const settings = settingsWith({ transcriptionProvider: provider, transcriptionModel: id });
+            assert.deepEqual(migrateRetiredModels(settings), [{ setting: 'transcriptionModel', from: id, to: replacement }]);
+            assert.equal(settings.transcriptionProvider, provider);
+            assert.equal(settings.transcriptionModel, replacement);
+            assert.equal(settings.postProcessingModel, DEFAULT_SETTINGS.postProcessingModel);
+            assert.deepEqual(migrateRetiredModels(settings), []);
+        });
+    }
 
     it('leaves current models and the defaults alone', () => {
         const settings = settingsWith({});
@@ -113,8 +136,9 @@ class CatalogAdapter extends AIAdapter {
 describe('live model catalogs', () => {
     it('hide retired models the provider still lists before their shutdown date', async () => {
         const adapter = new CatalogAdapter({
-            data: [{ id: 'gpt-5' }, { id: 'o3-pro' }, { id: 'gpt-4o-mini' }, { id: 'gpt-6.2-sol' }],
+            data: [{ id: 'gpt-live-transcribe' }, { id: 'whisper-1' }, { id: 'gpt-4o-mini-transcribe' }, { id: 'gpt-5' }, { id: 'o3-pro' }, { id: 'gpt-4o-mini' }, { id: 'gpt-6.2-sol' }],
         } as ModelListResponse);
+        assert.deepEqual((await adapter.fetchTranscriptionModels()).map(m => m.id), ['gpt-transcribe']);
         const ids = (await adapter.fetchLanguageModels()).map(m => m.id);
         assert.ok(ids.includes('gpt-6.2-sol'));
         for (const retired of ['gpt-5', 'o3-pro', 'gpt-4o-mini']) {

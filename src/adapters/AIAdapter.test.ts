@@ -300,6 +300,8 @@ describe('classifyModelId', () => {
     it('drops Realtime speech models, which need a WebSocket session', () => {
         // These say "whisper"/"transcribe" but cannot be used through the multipart POST to
         // /v1/audio/transcriptions, so they must not reach the transcription picker.
+        assert.equal(classifyModelId('gpt-live-transcribe'), null);
+        assert.equal(classifyModelId('gpt-live-1.2'), null);
         assert.equal(classifyModelId('gpt-realtime-whisper'), null);
         assert.equal(classifyModelId('gpt-realtime-translate'), null);
     });
@@ -327,6 +329,12 @@ describe('mergeModelCatalogs', () => {
 // Discovery failure must still leave newly released post-processing models selectable.
 describe('current language model fallbacks', () => {
     for (const [provider, id, window] of [
+        [AIProvider.OpenAI, 'gpt-6.3-astra', 1050000],
+        [AIProvider.OpenRouter, 'openai/gpt-6.3-astra', 1050000],
+        [AIProvider.OpenRouter, 'anthropic/claude-sonnet-5.6', 1000000],
+        [AIProvider.OpenRouter, 'anthropic/claude-opus-5.6', 1000000],
+        [AIProvider.OpenRouter, 'google/gemini-helium', 1048576],
+        [AIProvider.OpenRouter, 'deepseek/deepseek-v4.1-flash-1214', 1048576],
         [AIProvider.OpenAI, 'gpt-6.2-sol', 1050000],
         [AIProvider.OpenAI, 'gpt-6.2-astra', 1050000],
         [AIProvider.OpenAI, 'gpt-6.1-terra', 1050000],

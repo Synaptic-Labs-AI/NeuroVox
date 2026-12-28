@@ -1,5 +1,6 @@
 import {
     Plugin,
+    Platform,
     Notice,
     TFile,
     MarkdownView,
@@ -8,6 +9,8 @@ import {
     normalizePath,
     Events
 } from 'obsidian';
+import { openVoiceCapture, usesIosCapture } from './utils/IosVoiceCapture';
+import { selectedTranscript, TranscriptModal } from './modals/TranscriptModal';
 import { VideoProcessor } from './utils/VideoProcessor';
 import { DEFAULT_SETTINGS, NeuroVoxSettings, migrateRetiredModels } from './settings/Settings';
 import { NeuroVoxSettingTab } from './settings/SettingTab';
@@ -233,12 +236,29 @@ export default class NeuroVoxPlugin extends Plugin {
     }
 
     public registerCommands(): void {
+        if (Platform.isIosApp) {
+            this.addCommand({
+                id: 'ios-voice-capture',
+                name: 'Start iOS voice capture',
+                callback: openVoiceCapture,
+            });
+        }
+
+        this.addCommand({
+            id: 'process-selected-transcript',
+            name: 'Process selected transcript',
+            editorCheckCallback: (checking, editor, view) => {
+                if (!view.file || !editor.somethingSelected()) return false;
+                if (!checking) new TranscriptModal(this, selectedTranscript(editor, view)).open();
+                return true;
+            }
+        });
         this.addCommand({
             id: 'start-recording',
             name: 'Start recording',
             checkCallback: (checking: boolean) => {
                 const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
-                if (!activeView?.file) return false;
+                if (!activeView?.file && !usesIosCapture(this.settings)) return false;
                 if (checking) return true;
                 void this.handleRecordingStart();
                 return true;
@@ -479,6 +499,10 @@ export default class NeuroVoxPlugin extends Plugin {
     private modalInstance: TimerModal | null = null;
 
     public async handleRecordingStart(): Promise<void> {
+        if (usesIosCapture(this.settings)) {
+            openVoiceCapture();
+            return;
+        }
         const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
         if (!activeView) {
             new Notice('❌ No active note found to insert transcription.');

@@ -1,11 +1,9 @@
-import { AIAdapter, AIModel, AIProvider } from './AIAdapter';
+import { AIAdapter, AIModel, AIProvider, mergeModelCatalogs } from './AIAdapter';
+import { isRetiredModel } from './RetiredModels';
 import { NeuroVoxSettings } from '../settings/Settings';
-import { ChatCompletionResponse, ModelListResponse } from '../types';
+import { ChatCompletionResponse, ModelListResponse, TranscriptionResponse } from '../types';
 
-/**
- * OpenRouter is an OpenAI-compatible aggregator used for post-processing (language) only.
- * It has no dedicated transcription endpoint, so transcription is unsupported.
- */
+/** OpenRouter serves chat and file transcription through separate catalogs. */
 export class OpenRouterAdapter extends AIAdapter {
     private apiKey: string = '';
 
@@ -30,8 +28,7 @@ export class OpenRouterAdapter extends AIAdapter {
     }
 
     protected getTranscriptionEndpoint(): string {
-        // OpenRouter does not provide audio transcription.
-        return '';
+        return '/audio/transcriptions';
     }
 
     protected getModelListEndpoint(): string | null {
@@ -72,8 +69,29 @@ export class OpenRouterAdapter extends AIAdapter {
         throw new Error('Invalid response format from OpenRouter');
     }
 
-    protected parseTranscriptionResponse(): string {
-        throw new Error('Transcription not supported by OpenRouter');
+    protected parseTranscriptionResponse(response: TranscriptionResponse): string {
+        if (typeof response?.text === 'string' && response.text.trim()) return response.text;
+        throw new Error('OpenRouter returned no transcript');
+    }
+
+    private speechModels?: AIModel[];
+
+    public async fetchTranscriptionModels(): Promise<AIModel[]> {
+        const fallback = this.getAvailableModels('transcription');
+        if (!this.getApiKey()) return fallback;
+        if (this.speechModels) return this.speechModels;
+        try {
+            const response = await this.makeAPIRequest<ModelListResponse>(
+                this.getApiBaseUrl() + this.getTranscriptionEndpoint() + '/models', 'GET', {}, null
+            );
+            const live = response.data
+                .filter(m => typeof m?.id === 'string' && m.id && !isRetiredModel(this.provider, m.id))
+                .map(m => ({ id: m.id, name: m.name || m.id, category: 'transcription' as const }));
+            if (live.length) this.speechModels = mergeModelCatalogs(live, fallback);
+        } catch {
+            // Do not cache an outage or let it take the chat picker down.
+        }
+        return this.speechModels ?? fallback;
     }
 
     /**
@@ -84,6 +102,7 @@ export class OpenRouterAdapter extends AIAdapter {
         if (!response?.data) return [];
         return response.data
             .filter(m => {
+                if (m.id.endsWith(':batch')) return false;
                 const outputs = m.architecture?.output_modalities;
                 // If modality info is missing, keep the model (most are text chat models).
                 return !outputs || outputs.includes('text');

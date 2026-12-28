@@ -5,7 +5,6 @@ import { TranscriptionService, TranscriptionResult } from './transcription/Trans
 import { WavSegment } from './audio/WavSplitter';
 import { DocumentInserter, InsertContent } from './document/DocumentInserter';
 import { ProcessingState } from './state/ProcessingState';
-import { AIAdapter, AIProvider } from '../adapters/AIAdapter';
 import { isRetryable } from '../adapters/ApiError';
 
 /**
@@ -145,7 +144,7 @@ export class RecordingProcessor {
                 this.processingState.startStep('Post-processing');
                 try {
                     postProcessing = await this.executeWithRetry(() =>
-                        this.generatePostProcessing(transcriptionResult)
+                        this.transcriptionService.generatePostProcessing(transcriptionResult)
                     );
                 } catch (error: unknown) {
                     postProcessingError = error instanceof Error ? error.message : 'Unknown error';
@@ -202,7 +201,7 @@ export class RecordingProcessor {
             return { transcription };
         }
         try {
-            const postProcessing = await this.executeWithRetry(() => this.generatePostProcessing(transcription));
+            const postProcessing = await this.executeWithRetry(() => this.transcriptionService.generatePostProcessing(transcription));
             return { transcription, postProcessing };
         } catch (error: unknown) {
             // Same contract as TranscriptionService.transcribeContent: report the failure
@@ -253,48 +252,6 @@ export class RecordingProcessor {
             }
             throw error;
         }
-    }
-
-    /**
-     * Generates post-processing content using the configured AI adapter
-     */
-    private async generatePostProcessing(transcription: string): Promise<string> {
-        const adapter = this.getAdapter(
-            this.plugin.settings.postProcessingProvider,
-            'language'
-        );
-
-        const prompt = `${this.plugin.settings.postProcessingPrompt}\n\n${transcription}`;
-        
-        return adapter.generateResponse(
-            prompt,
-            this.plugin.settings.postProcessingModel,
-            {
-                maxTokens: this.plugin.settings.postProcessingMaxTokens,
-                temperature: this.plugin.settings.postProcessingTemperature
-            }
-        );
-    }
-
-    /**
-     * Gets and validates the appropriate AI adapter
-     */
-    private getAdapter(provider: AIProvider, category: 'transcription' | 'language'): AIAdapter {
-        const adapter = this.plugin.aiAdapters.get(provider);
-        if (!adapter) {
-            throw new Error(`${provider} adapter not found`);
-        }
-
-        if (adapter.requiresApiKey() && !adapter.getApiKey()) {
-            throw new Error(`${provider} API key is not configured (needed for ${category})`);
-        }
-
-        // Deliberately not gated on the cached isReady() flag. That flag goes false on any
-        // failed validation — including a network blip at plugin load — and never recovers
-        // on its own, which would silently disable this category for the rest of the
-        // session. Credentials are verified up front by the pre-flight check; if the key has
-        // gone bad since, the provider's own error is more useful than a stale local flag.
-        return adapter;
     }
 
     /**
