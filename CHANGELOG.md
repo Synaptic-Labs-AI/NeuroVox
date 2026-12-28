@@ -1,5 +1,15 @@
 # NeuroVox changelog
 
+## 1.2.0 — 2026-12-28
+
+- Transcribe recordings with OpenRouter. The model picker now uses its live speech catalog and keeps your selection if the catalog is unavailable.
+- Select text in a note and run **Process selected transcript** to work on a copy. Review the result and insert it below the original. Sending the copy to a cloud provider requires an explicit tap.
+- Try **Start iOS voice capture** on iOS or iPadOS 26 or later with Obsidian 1.15 or later. This experimental option opens Obsidian Quick Capture and uses its save location. No API key or Shortcut is required. You can use Apple Writing Tools from the edit menu on supported devices. The iOS handoff was tested in simulation only.
+- Saved selections for retiring OpenAI and AssemblyAI transcription models migrate to replacements on the same provider. Realtime-only models are excluded from file uploads.
+- Updated the fallback model list with GPT-6.3 Astra, Claude Sonnet and Opus 5.6, Gemini Helium and DeepSeek V4.1 Flash.
+
+[Changes in #46](https://github.com/Synaptic-Labs-AI/NeuroVox/pull/46)
+
 ## 1.1.9 — 2026-12-07
 
 - Replace retiring GPT-5, o3, GPT-4o, Claude Sonnet 4.5, Gemini 2.5 Flash, and shut-down Groq language models with current models on the same provider ([#44](https://github.com/Synaptic-Labs-AI/NeuroVox/pull/44)).
