@@ -1,9 +1,10 @@
 // src/settings/sections/RecordingSection.ts
 
+import { Platform } from 'obsidian';
 import type { DropdownComponent, Setting, SettingDefinition } from 'obsidian';
 import { AudioQuality, NeuroVoxSettings } from '../Settings';
 import type { SettingsSection } from '../SettingsSection';
-import { AIAdapter, AIModels, AIProvider, getDynamicModels } from '../../adapters/AIAdapter';
+import { AIAdapter, AIProvider } from '../../adapters/AIAdapter';
 // TEMPORARILY HIDDEN: local model feature is still in development. Re-enable
 // together with the Moonshine optgroup block in setupModelDropdown() below.
 // import { MoonshineAdapter, MoonshineModelStatus } from "../../adapters/MoonshineAdapter";
@@ -15,6 +16,7 @@ const TRANSCRIPTION_PROVIDERS = [
     AIProvider.Groq,
     AIProvider.Deepgram,
     AIProvider.AssemblyAI,
+    AIProvider.OpenRouter,
 ];
 
 /**
@@ -29,6 +31,7 @@ export class RecordingSection implements SettingsSection {
     public readonly description =
         'Configure recording preferences and select a transcription model.';
 
+    private readonly modelProviders = new Map<string, AIProvider>();
     private modelDropdown: DropdownComponent | null = null;
 
     constructor(
@@ -41,7 +44,14 @@ export class RecordingSection implements SettingsSection {
     }
 
     getDefinitions(): SettingDefinition[] {
+        const native: SettingDefinition[] = Platform.isIosApp ? [{
+            name: 'Use iOS voice capture',
+            desc: 'Experimental. Start recording opens Quick Capture on iOS 26 or later. It uses your capture location and skips cloud processing. Select saved text and run “Process selected transcript” to use Writing Tools. File imports still use the model below.',
+            aliases: ['apple', 'iphone', 'dictation'],
+            control: { type: 'toggle', key: 'useIosVoiceCapture' },
+        }] : [];
         return [
+            ...native,
             {
                 name: 'Recording path',
                 desc: 'Specify the folder path to save recordings relative to the vault root',
@@ -107,7 +117,7 @@ export class RecordingSection implements SettingsSection {
             },
             {
                 name: 'Transcription model',
-                desc: 'Select the AI model for transcription',
+                desc: 'Used for file imports and recordings made with the NeuroVox recorder.',
                 aliases: ['whisper', 'speech to text', 'provider'],
                 render: (setting: Setting) => this.renderModelDropdown(setting),
             },
@@ -128,9 +138,9 @@ export class RecordingSection implements SettingsSection {
             void this.setupModelDropdown(dropdown);
 
             dropdown.onChange(async (value: string) => {
-                this.settings.transcriptionModel = value;
-                const provider = this.getProviderFromModel(value);
+                const provider = this.modelProviders.get(value);
                 if (provider) {
+                    this.settings.transcriptionModel = value;
                     this.settings.transcriptionProvider = provider;
                     await this.plugin.saveSettings();
                 }
@@ -140,6 +150,7 @@ export class RecordingSection implements SettingsSection {
 
     private async setupModelDropdown(dropdown: DropdownComponent): Promise<void> {
         dropdown.selectEl.empty();
+        this.modelProviders.clear();
         let hasValidProvider = false;
 
         // Cloud providers (require API keys)
@@ -164,6 +175,7 @@ export class RecordingSection implements SettingsSection {
             group.label = `${provider.toUpperCase()} Models`;
 
             for (const model of models) {
+                this.modelProviders.set(model.id, provider);
                 const option = createEl('option');
                 option.value = model.id;
                 option.text = model.name;
@@ -203,20 +215,30 @@ export class RecordingSection implements SettingsSection {
         if (!hasValidProvider) {
             dropdown.addOption('none', 'No models available - add an API key');
             dropdown.setDisabled(true);
-            this.settings.transcriptionModel = '';
+            // Keep saved choices when this device has no API keys.
         } else {
             dropdown.setDisabled(false);
 
             if (
                 !this.settings.transcriptionModel ||
-                !this.getProviderFromModel(this.settings.transcriptionModel)
+                !this.modelProviders.has(this.settings.transcriptionModel)
             ) {
+                // A temporary catalog outage must not silently route the next recording
+                // to a different model or provider. Keep a configured live-only choice.
+                const saved = this.settings.transcriptionModel;
+                const selected = this.settings.transcriptionProvider;
+                if (saved && TRANSCRIPTION_PROVIDERS.includes(selected) && this.getAdapter(selected)?.getApiKey()) {
+                    this.modelProviders.set(saved, selected);
+                    dropdown.addOption(saved, saved + ' (saved)');
+                    dropdown.setValue(saved);
+                    return;
+                }
                 const firstOption = dropdown.selectEl.querySelector<HTMLOptionElement>(
                     'option:not([value="none"])'
                 );
                 if (firstOption) {
                     const modelId = firstOption.value;
-                    const provider = this.getProviderFromModel(modelId);
+                    const provider = this.modelProviders.get(modelId);
                     if (provider) {
                         this.settings.transcriptionProvider = provider;
                         this.settings.transcriptionModel = modelId;
@@ -229,21 +251,5 @@ export class RecordingSection implements SettingsSection {
         }
 
         await this.plugin.saveSettings();
-    }
-
-    public getProviderFromModel(modelId: string): AIProvider | null {
-        // Check the live catalogs first: a model fetched from the provider won't be in the
-        // static table, and failing to resolve it would silently reject the user's choice.
-        for (const provider of Object.keys(AIModels) as AIProvider[]) {
-            if (getDynamicModels(provider)?.some(model => model.id === modelId)) {
-                return provider;
-            }
-        }
-        for (const [provider, models] of Object.entries(AIModels)) {
-            if (models.some(model => model.id === modelId)) {
-                return provider as AIProvider;
-            }
-        }
-        return null;
     }
 }

@@ -29,6 +29,7 @@ export class TFile {}
 export class TFolder {}
 export class WorkspaceLeaf {}
 
+export function requireApiVersion() { return true; }
 export function setIcon() {}
 export function normalizePath(path) { return path; }
 export async function requestUrl() { return { status: 200, json: {}, text: '' }; }

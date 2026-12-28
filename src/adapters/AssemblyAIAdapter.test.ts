@@ -25,12 +25,12 @@ describe('AssemblyAI STT 3.7', () => {
     it('offers the recorded model first and keeps streaming models out of the chunk API', () => {
         const models = AIModels[AIProvider.AssemblyAI];
         assert.equal(models[0].id, 'assemblyai-stt-3-7');
-        assert.ok(models.some(model => model.id === 'universal-3-pro'));
-        assert.ok(models.some(model => model.id === 'universal-3-5-pro'));
+        assert.ok(!models.some(model => model.id === 'universal-3-pro'));
+        assert.ok(!models.some(model => model.id === 'universal-3-5-pro'));
         assert.ok(models.every(model => model.category === 'transcription' && !model.id.includes('realtime')));
     });
 
-    for (const model of ['', 'assemblyai-stt-3-7', 'universal-3-pro', 'universal-2']) {
+    for (const model of ['', 'assemblyai-stt-3-7', 'universal-2']) {
         it(`submits ${model || 'the fallback'} through upload, create and poll`, async () => {
             const adapter = new CapturingAssemblyAIAdapter(DEFAULT_SETTINGS);
             const result = await adapter.transcribeAudio(new ArrayBuffer(32), model);

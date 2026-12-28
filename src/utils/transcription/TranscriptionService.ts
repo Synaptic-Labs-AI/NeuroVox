@@ -94,13 +94,16 @@ export class TranscriptionService {
     /**
      * Generates post-processing content using the configured AI adapter
      */
-    private async generatePostProcessing(transcription: string): Promise<string> {
+    public async generatePostProcessing(transcription: string): Promise<string> {
         const adapter = this.getAdapter(
             this.plugin.settings.postProcessingProvider,
             'language'
         );
 
-        const prompt = `${this.plugin.settings.postProcessingPrompt}\n\n${transcription}`;
+        const template = this.plugin.settings.postProcessingPrompt;
+        const prompt = template.includes('{transcript}')
+            ? template.replace(/\{transcript\}/g, () => transcription)
+            : template + '\n\n' + transcription;
         
         return adapter.generateResponse(
             prompt,

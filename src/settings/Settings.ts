@@ -27,6 +27,7 @@ export type NeuroVoxSettings = {
     transcriptFolderPath: string;
     showFloatingButton: boolean;
     useRecordingModal: boolean;
+    useIosVoiceCapture: boolean;
     showToolbarButton: boolean;
     micButtonColor: string;
     transcriptionModel: string;
@@ -74,6 +75,7 @@ export const DEFAULT_SETTINGS: NeuroVoxSettings = {
     transcriptFolderPath: 'Transcripts',
     showFloatingButton: true,
     useRecordingModal: true,
+    useIosVoiceCapture: false,
     showToolbarButton: true,
     micButtonColor: '#4B4B4B',
     transcriptionModel: 'gpt-transcribe',

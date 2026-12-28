@@ -4,6 +4,7 @@ import { MarkdownView, Notice, setIcon } from 'obsidian';
 import { ButtonPositionManager } from '../utils/ButtonPositionManager';
 import { PluginData, Position } from '../types';
 import NeuroVoxPlugin from '../main'; // Import the actual class instead of interface
+import { usesIosCapture } from '../utils/IosVoiceCapture';
 import { AudioRecordingManager } from '../utils/RecordingManager';
 
 export class FloatingButton {
@@ -400,7 +401,7 @@ export class FloatingButton {
     public async handleClick(event?: MouseEvent) {
         if (this.isProcessing) return;
 
-        if (this.pluginData.useRecordingModal) {
+        if (this.pluginData.useRecordingModal || (!this.isRecording && usesIosCapture(this.plugin.settings))) {
             // Stop event propagation
             event?.stopPropagation();
             this.onClickCallback();

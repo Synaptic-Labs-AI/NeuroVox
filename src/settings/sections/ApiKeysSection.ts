@@ -49,7 +49,7 @@ const API_KEY_FIELDS: ApiKeyField[] = [
         provider: AIProvider.OpenRouter,
         key: 'openrouterApiKey',
         name: 'OpenRouter API key',
-        desc: 'Enter your OpenRouter API key (used for post-processing)',
+        desc: 'Enter your OpenRouter API key for transcription and post-processing',
         placeholder: 'sk-or-...',
         aliases: ['openrouter', 'token', 'credentials'],
     },

@@ -47,7 +47,7 @@ export class PostProcessingSection implements SettingsSection {
         return [
             {
                 name: 'Enable AI post-processing',
-                desc: 'Automatically generate AI post-processing after transcription',
+                desc: 'Process NeuroVox recordings automatically. Native captures are only sent when you choose to send selected text.',
                 aliases: ['summary', 'summarize', 'llm'],
                 control: { type: 'toggle', key: 'generatePostProcessing' },
             },
@@ -202,7 +202,7 @@ export class PostProcessingSection implements SettingsSection {
             this.modelInput.setValue('');
             this.modelInput.setPlaceholder('No API keys configured');
             this.modelInput.setDisabled(true);
-            this.settings.postProcessingModel = '';
+            // Keep the configured model if this device has no keys.
         } else {
             this.modelInput.setDisabled(false);
             this.modelInput.setPlaceholder('Search models…');
@@ -259,7 +259,7 @@ export class PostProcessingSection implements SettingsSection {
             return fromLookup;
         }
         for (const [provider, models] of Object.entries(AIModels)) {
-            if (models.some(model => model.id === modelId)) {
+            if (models.some(model => model.category === 'language' && model.id === modelId)) {
                 return provider as AIProvider;
             }
         }
